@@ -1,0 +1,58 @@
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const socket = io();
+
+let player = { x: 50, y: 50, zone: 'hamilton', costume: 'costume1' };
+let players = {};
+
+const tileImages = {
+  hamilton: 'assets/tiles/hamilton.png',
+  phantom: 'assets/tiles/phantom.png',
+  lesmis: 'assets/tiles/lesmis.png'
+};
+
+const costumeImages = {
+  costume1: 'assets/costumes/costume1.png',
+  costume2: 'assets/costumes/costume2.png',
+  costume3: 'assets/costumes/costume3.png'
+};
+
+const tileImgs = {};
+for(let z in tileImages){
+  const img = new Image(); img.src = tileImages[z]; tileImgs[z] = img;
+}
+const costumeImgs = {};
+for(let c in costumeImages){
+  const img = new Image(); img.src = costumeImages[c]; costumeImgs[c] = img;
+}
+
+const costumeSelect = document.getElementById('costumeSelect');
+costumeSelect.addEventListener('change', (e)=>{
+  player.costume = e.target.value;
+  socket.emit('changeCostume', player.costume);
+});
+
+socket.on('currentPlayers', (all) => { players = all; });
+socket.on('newPlayer', (data) => { players[data.id] = data; });
+socket.on('playerMoved', (data) => { players[data.id] = data; });
+socket.on('playerDisconnected', (id) => { delete players[id]; });
+
+document.addEventListener('keydown', (e)=>{
+  const speed = 5;
+  if(e.key === 'ArrowUp' || e.key==='w') player.y -= speed;
+  if(e.key === 'ArrowDown' || e.key==='s') player.y += speed;
+  if(e.key === 'ArrowLeft' || e.key==='a') player.x -= speed;
+  if(e.key === 'ArrowRight' || e.key==='d') player.x += speed;
+  socket.emit('move', player);
+});
+
+function draw(){
+  ctx.clearRect(0,0,canvas.width, canvas.height);
+  ctx.drawImage(tileImgs[player.zone],0,0,canvas.width,canvas.height);
+  for(let id in players){
+    const p = players[id];
+    ctx.drawImage(costumeImgs[p.costume], p.x, p.y, 32,32);
+  }
+  requestAnimationFrame(draw);
+}
+draw();

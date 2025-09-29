@@ -1,0 +1,41 @@
+const express = require('express');
+const app = express();
+const http = require('http').createServer(app);
+const io = require('socket.io')(http);
+const path = require('path');
+
+const PORT = process.env.PORT || 3000;
+
+// Serve static files
+app.use(express.static(path.join(__dirname, '/')));
+
+let players = {};
+
+io.on('connection', (socket) => {
+  console.log('A user connected:', socket.id);
+  players[socket.id] = { x: 50, y: 50, zone: 'hamilton', costume: 'costume1' };
+
+  socket.emit('currentPlayers', players);
+  socket.broadcast.emit('newPlayer', { id: socket.id, ...players[socket.id] });
+
+  socket.on('move', (data) => {
+    if(players[socket.id]){
+      players[socket.id] = { ...players[socket.id], ...data };
+      io.emit('playerMoved', { id: socket.id, ...players[socket.id] });
+    }
+  });
+
+  socket.on('changeCostume', (costume) => {
+    if(players[socket.id]){
+      players[socket.id].costume = costume;
+      io.emit('playerMoved', { id: socket.id, ...players[socket.id] });
+    }
+  });
+
+  socket.on('disconnect', () => {
+    delete players[socket.id];
+    io.emit('playerDisconnected', socket.id);
+  });
+});
+
+http.listen(PORT, () => console.log(`Server running on port ${PORT}`));
